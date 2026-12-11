@@ -1,0 +1,33 @@
+# Scans the commits a pull request or push adds for secrets, with a pinned gitleaks binary and the rules
+# in .gitleaks.toml (TIKI-2127). The script, and what it prints and skips: .github/scripts/gitleaks-scan.sh.
+# NOTE: A standalone job on GitHub's hosted runner, since Actions minutes are free on a public repository.
+# It reads no secret, so a pull request from a fork runs it the same way.
+name: Secret scan
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitleaks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Secret scan (gitleaks)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash .github/scripts/gitleaks-scan.sh

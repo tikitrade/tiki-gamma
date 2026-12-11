@@ -66,3 +66,7 @@ We'd love to see what you can build using the levels data! If you create a new i
 
 ## Code of Conduct
 Please note that this project is released with a Contributor Code of Conduct. By participating in this project you agree to abide by its terms. Let's keep the community welcoming and respectful!
+
+## Secret scan
+
+The secret scan (`.github/scripts/gitleaks-scan.sh`, TIKI-2127) runs as the `Secret scan` workflow (`.github/workflows/gitleaks.yml`), on every pull request and every push to `main`. It scans the commits a pull request or push adds with a pinned gitleaks v8.30.1 (the MIT binary, checksum checked) and the rules in `.gitleaks.toml` (gitleaks' built-in rules plus Tikitrade's), prints only the file, line, commit and rule of a finding, never its value, and fails the check. A reviewed false positive gets `gitleaks:allow` on its line or its fingerprint in `.gitleaksignore`. Both files are shared with the other Tikitrade repositories that run the scan, so a change to either goes to all of them.
