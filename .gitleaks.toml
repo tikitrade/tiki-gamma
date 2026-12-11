@@ -1,0 +1,16 @@
+# Shared Tikitrade gitleaks configuration for agent worktrees and CI.
+# Extends gitleaks' built-in ruleset (GitHub tokens, GCP keys, PEM private keys,
+# Stripe keys, age secret keys, etc.) and adds Tikitrade-specific webhook patterns.
+# A copy of tikitrade-paperclip tools/gitleaks-hook/gitleaks.toml, read by .github/scripts/gitleaks-scan.sh
+# in CI and first by the pre-commit hook. Identical in the seven repositories that scan in CI.
+
+title = "Tikitrade gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "discord-webhook-url"
+description = "Discord webhook URL (embeds secret webhook token)"
+regex = '''https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_-]{60,}'''
+keywords = ["discord.com/api/webhooks/", "discordapp.com/api/webhooks/"]
