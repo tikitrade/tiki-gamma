@@ -59,8 +59,10 @@ if [ -z "$bin" ]; then
   bin="$work/gitleaks"
 fi
 
-# NOTE: --exit-code 2 tells findings (2) from errors (1). --redact keeps values out of the report too, and
-# gitleaks' own output goes to files here, so no matched line reaches the log.
+# NOTE: --exit-code 3 marks findings, since gitleaks exits 1 on an error and a Go panic (such as a bad regex
+# in the rules) exits 2. Exit 3 counts as findings only when the report lists them, so a crash always takes
+# the error path (TIKI-2331). --redact keeps values out of the report too, and gitleaks' own output goes to
+# files here, so no matched line reaches the log.
 rc=0
 "$bin" git \
   --log-opts="$log_opts" \
@@ -68,7 +70,7 @@ rc=0
   --redact \
   --no-banner \
   --log-level error \
-  --exit-code 2 \
+  --exit-code 3 \
   --report-format json \
   --report-path "$work/report.json" \
   . >/dev/null 2>"$work/stderr.log" || rc=$?
@@ -77,14 +79,11 @@ if [ "$rc" -eq 0 ]; then
   echo "gitleaks v${GITLEAKS_VERSION}: no secrets in ${log_opts}"
   exit 0
 fi
-if [ "$rc" -ne 2 ]; then
-  echo "gitleaks scan failed (exit $rc) on ${log_opts}" >&2
-  head -n 5 "$work/stderr.log" >&2 || true
-  exit 1
-fi
 
-echo "gitleaks v${GITLEAKS_VERSION}: possible secrets in ${log_opts}:" >&2
-python3 -I - "$work/report.json" <<'PY' >&2
+findings=""
+if [ "$rc" -eq 3 ]; then
+  # Prints one metadata line per finding and exits 1 unless the report is a non-empty list.
+  findings="$(python3 -I - "$work/report.json" <<'PY'
 import json
 import sys
 
@@ -92,16 +91,31 @@ try:
     with open(sys.argv[1], encoding="utf-8") as f:
         findings = json.load(f)
 except (OSError, ValueError):
-    findings = []
+    sys.exit(1)
 if not isinstance(findings, list) or not findings:
-    print("  - (report metadata unavailable)")
-for item in findings if isinstance(findings, list) else []:
+    sys.exit(1)
+for item in findings:
+    item = item if isinstance(item, dict) else {}
     loc = str(item.get("File") or "<unknown>")
     if item.get("StartLine"):
         loc += f":{item['StartLine']}"
     commit = str(item.get("Commit") or "")[:8]
     print(f"  - {loc} {commit} [{item.get('RuleID') or 'unknown-rule'}] {item.get('Description') or ''}".rstrip())
 PY
+)" || findings=""
+fi
+
+if [ -z "$findings" ]; then
+  echo "gitleaks scan failed (exit $rc) on ${log_opts}; this is a scan error, not a finding" >&2
+  if [ "$rc" -eq 3 ]; then
+    echo "  exit 3 but the report lists no findings" >&2
+  fi
+  head -n 5 "$work/stderr.log" >&2 || true
+  exit 1
+fi
+
+echo "gitleaks v${GITLEAKS_VERSION}: possible secrets in ${log_opts}:" >&2
+printf '%s\n' "$findings" >&2
 echo "Remove the secret from the branch's commits and rotate it; never paste its value. A reviewed false" >&2
 echo "positive gets '# gitleaks:allow' on its line or its fingerprint in .gitleaksignore." >&2
 exit 1
