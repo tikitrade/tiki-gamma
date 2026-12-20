@@ -47,6 +47,22 @@ chmod 700 "$work"
 trap 'rm -rf "$work"' EXIT
 
 bin="${GITLEAKS_BIN:-}"
+if [ -n "$bin" ]; then
+  # NOTE: Verify GITLEAKS_BIN matches our pinned GITLEAKS_VERSION before running it, so a pin bump
+  # that lands before a runner-image rebuild still runs the pinned binary instead of silently using
+  # the older cached one while logging the new version (TIKI-2826). Fall back to the SHA-256-verified
+  # download (which still fails closed on download or checksum error) rather than failing closed
+  # immediately, so CI stays green across repositories during the rebuild window.
+  bin_ver=""
+  if bin_ver_out="$({ "$bin" version; } 2>/dev/null)"; then
+    bin_ver="${bin_ver_out%$'\r'}"
+    bin_ver="${bin_ver#v}"
+  fi
+  if [ "$bin_ver" != "$GITLEAKS_VERSION" ]; then
+    echo "gitleaks scan: GITLEAKS_BIN version mismatch; falling back to pinned download" >&2
+    bin=""
+  fi
+fi
 if [ -z "$bin" ]; then
   url="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${plat}.tar.gz"
   curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$work/gitleaks.tar.gz" "$url"
