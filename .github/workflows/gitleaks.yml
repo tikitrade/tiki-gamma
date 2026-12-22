@@ -13,8 +13,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: gitleaks-${{ github.ref }}
-  cancel-in-progress: true
+  group: gitleaks-${{ github.ref }}-${{ github.event_name == 'push' && github.sha || 'latest' }}
+  # Cancel only superseded pull request runs: a cancelled push to main would leave its commits unscanned.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   scan:
