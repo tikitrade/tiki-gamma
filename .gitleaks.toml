@@ -1,8 +1,9 @@
 # Shared Tikitrade gitleaks configuration for agent worktrees and CI.
 # Extends gitleaks' built-in ruleset (GitHub tokens, GCP keys, PEM private keys,
-# Stripe keys, age secret keys, etc.) and adds Tikitrade-specific webhook patterns.
+# Stripe keys, age secret keys, etc.) and adds Tikitrade-specific webhook and
+# Bearer credential patterns.
 # A copy of tikitrade-paperclip tools/gitleaks-hook/gitleaks.toml, read by .github/scripts/gitleaks-scan.sh
-# in CI and first by the pre-commit hook. Identical in the seven repositories that scan in CI.
+# in CI. The pre-commit hook reads tikitrade-paperclip's copy directly.
 
 title = "Tikitrade gitleaks configuration"
 
@@ -14,3 +15,30 @@ id = "discord-webhook-url"
 description = "Discord webhook URL (embeds secret webhook token)"
 regex = '''https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_-]{60,}'''
 keywords = ["discord.com/api/webhooks/", "discordapp.com/api/webhooks/"]
+
+# TIKI-2345 (gap found in TIKI-2306): the built-in rules missed live-shaped
+# system key pairs written as `Bearer <key>:<secret>` (tikitrade-server's
+# `systemAuth` in .vscode/settings.json), and the Tradovate Bearer tokens kept
+# in REST Client settings (`rest-client.environmentVariables`).
+[[rules]]
+id = "bearer-system-key-pair"
+description = "Bearer key:secret system key pair (Tikitrade system auth)"
+regex = '''(?i)\bBearer\s+([A-Za-z0-9_-]{16,}:[A-Za-z0-9_-]{16,})'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["bearer"]
+
+[[rules]]
+id = "rest-client-bearer-token"
+description = "Bearer token in VS Code REST Client settings or a .http/.rest request file"
+# An optional word may sit between Bearer and the token (seen in tdvConfigAuth).
+regex = '''(?i)\bBearer\s+(?:[A-Za-z]{1,20}\s+)?([A-Za-z0-9._~+/-]{20,}=*)'''
+secretGroup = 1
+entropy = 3.5
+path = '''(?i)(?:^|/)(?:\.vscode/settings\.json|[^/]+\.code-workspace|[^/]+\.http|[^/]+\.rest)$'''
+keywords = ["bearer"]
+
+# A key:secret pair is reported once, by bearer-system-key-pair.
+[[rules.allowlists]]
+regexTarget = "line"
+regexes = ['''(?i)\bBearer\s+[A-Za-z0-9_-]{16,}:[A-Za-z0-9_-]{16,}''']
