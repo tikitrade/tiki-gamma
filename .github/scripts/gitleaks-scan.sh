@@ -3,12 +3,12 @@
 # Prints file, line, commit and rule only, never a secret value or a matched line, and fails closed.
 #   BASE=<sha> HEAD=<sha> bash .github/scripts/gitleaks-scan.sh
 # BASE empty, all zeros or not in the clone (a new branch, a force push) scans HEAD's own commit only.
-# The rules are .gitleaks.toml at the repository root (GITLEAKS_CONFIG to override): gitleaks' built-in
-# rules plus Tikitrade's, the same file as tikitrade-paperclip's pre-commit hook (tools/gitleaks-hook).
+# The rules are .gitleaks.toml at the repository root (GITLEAKS_CONFIG to override; tikitrade-paperclip
+# reads tools/gitleaks-hook/gitleaks.toml directly): gitleaks' built-in rules plus Tikitrade's.
 # NOTE: The MIT gitleaks binary, not gitleaks/gitleaks-action, which needs a license key for an
-# organization's repositories. It runs as a step in an existing job, since Actions bills each job as at
-# least a whole minute (D-081). This file and .gitleaks.toml are identical in tikitrade-app, -server,
-# -wordpress, -relay, -extension, -docs and tiki-gamma: change them in all seven.
+# organization's repositories. It runs inside an existing job or on the self-hosted runner to avoid
+# per-job billing overhead (D-081). Every repository copy of this script and .gitleaks.toml must change
+# together in one set of PRs (B12); see tikitrade-docs Technical/gitleaks-ci.md for the canonical list.
 set -euo pipefail
 
 GITLEAKS_VERSION="8.30.1"
