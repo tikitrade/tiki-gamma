@@ -42,3 +42,19 @@ keywords = ["bearer"]
 [[rules.allowlists]]
 regexTarget = "line"
 regexes = ['''(?i)\bBearer\s+[A-Za-z0-9_-]{16,}:[A-Za-z0-9_-]{16,}''']
+
+# TIKI-3841: password and client secret (`sec`) fields in REST Client request files. The built-in generic
+# rule skips short or low-entropy values, so any literal counts here. Covers JSON fields, form fields and
+# `@password = value` file variables.
+[[rules]]
+id = "rest-client-password-literal"
+description = "Literal password or client secret (sec) in a .http/.rest request file"
+regex = '''(?i)\b(?:password|sec)(?:"\s*:\s*"&*|[ \t]*=[ \t]*)([^"&\r\n]+)'''
+secretGroup = 1
+path = '''(?i)(?:^|/)[^/]+\.(?:http|rest)$'''
+keywords = ["password", "sec"]
+
+# A value that is only a {{variable}} reference is the wanted form.
+[[rules.allowlists]]
+regexTarget = "secret"
+regexes = ['''^\{\{[^{}]+\}\}\s*$''']
